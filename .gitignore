@@ -35,3 +35,7 @@ alma_simulacion*.json
 **/datos_locales/
 # El ejemplo sí se versiona: sin números de documento, cada desarrollador lo copia y lo llena.
 !modules/validadores/fuentes/alma/alma_simulacion.example.json
+# Ignorar informes tecnicos relacionados con la documentación oficial de la aplicación (no son parte del código fuente).
+*.docx
+*.pdf
+*.doc

@@ -1,0 +1,343 @@
+CHECKU - Diagrama entidad-relacion (PostgreSQL 14+)
+====================================================
+
+Fuente: db/init/01-schema.sql + db/migrations/003, 009, 010, 011 y 012.
+Total: 17 tablas. El README de db/ menciona 15 porque no incluye
+notificaciones ni cancelaciones_preinscripcion (agregadas despues).
+
+Copiar el bloque ```mermaid``` en https://mermaid.live o en cualquier
+visor compatible (GitHub, GitLab, VS Code con extension Mermaid).
+
+```mermaid
+erDiagram
+    direction TB
+
+    usuarios {
+        int id_usuario PK
+        varchar nombres
+        varchar apellidos
+        varchar correo UK
+        varchar rol
+        text codigo_estudiante UK
+        bool activo
+        timestamptz fecha_creacion
+        timestamptz fecha_actualizacion
+    }
+
+    periodos_grado {
+        uuid id PK
+        varchar nombre UK
+        date fecha_inicio
+        date fecha_fin
+        date fecha_graduacion
+        varchar estado
+        timestamptz creado_en
+        timestamptz actualizado_en
+    }
+
+    solicitud_grado {
+        int id_solicitud PK
+        int id_estudiante FK
+        uuid id_periodo FK
+        varchar tipo_solicitud
+        varchar estado
+        bool segundo_programa
+        timestamptz fecha_creacion
+        timestamptz fecha_actualizacion
+    }
+
+    perfil_estudiante {
+        int id_usuario PK, FK
+        text tipo_documento_identidad
+        text numero_documento
+        date fecha_nacimiento
+        text genero
+        text departamento_residencia
+        text ciudad_residencia
+        text direccion_residencia
+        text telefono_fijo
+        text telefono_celular
+        bool tiene_discapacidad
+        text tipo_discapacidad
+        text detalles_necesidades_asistencia
+        timestamptz fecha_creacion
+        timestamptz fecha_actualizacion
+    }
+
+    solicitud_programa {
+        int id_solicitud_programa PK
+        int id_solicitud FK
+        smallint orden
+        text programa
+        varchar modalidad
+        text tipo_opcion_grado
+        timestamptz fecha_creacion
+        timestamptz fecha_actualizacion
+    }
+
+    informacion_pregrado {
+        int id_solicitud PK, FK
+        bool conoce_registro_saber_pro
+        text numero_registro_saber_pro
+        date fecha_examen_saber_pro
+        bool es_empleado_utb
+        text tipo_contrato
+        bool es_hijo_empleado_utb
+        timestamptz fecha_creacion
+        timestamptz fecha_actualizacion
+    }
+
+    informacion_posgrado {
+        int id_solicitud PK, FK
+        text nivel_estudios_alcanzado
+        text titulo_obtenido
+        bool es_egresado_pregrado_utb
+        timestamptz fecha_creacion
+        timestamptz fecha_actualizacion
+    }
+
+    experiencia_laboral {
+        int id_experiencia_laboral PK
+        int id_solicitud FK
+        smallint orden
+        text empresa
+        text cargo
+        text tiempo
+        timestamptz fecha_creacion
+        timestamptz fecha_actualizacion
+    }
+
+    entregas {
+        int id_entrega PK
+        int id_solicitud FK
+        int numero_entrega
+        varchar tipo_entrega
+        timestamptz fecha_entrega
+        date fecha_entrega_bogota
+        text observacion_estudiante
+        varchar clave_idempotencia UK
+        varchar huella_envio
+    }
+
+    documentos {
+        int id_documento PK
+        int id_solicitud FK
+        int id_entrega FK
+        varchar tipo_documento
+        smallint orden
+        varchar nombre_original
+        varchar mime_type
+        int tamano_bytes
+        varchar hash_archivo
+        int version
+        varchar estado
+        varchar origen
+        timestamptz fecha_carga
+    }
+
+    rutas {
+        int id_ruta PK
+        int id_documento FK
+        varchar ruta_archivo
+        varchar nombre_archivo_servidor
+        bool activa
+        timestamptz fecha_creacion
+        timestamptz expira_en
+        timestamptz eliminado_en
+        text error_limpieza
+    }
+
+    validaciones {
+        int id_validacion PK
+        int id_documento FK
+        varchar tipo_validacion
+        varchar resultado
+        text mensaje
+        numeric confianza
+        jsonb detalle
+        timestamptz fecha_validacion
+    }
+
+    historial_validaciones {
+        int id_historial PK
+        int id_validacion FK
+        varchar estado_anterior
+        varchar estado_nuevo
+        text observacion
+        timestamptz fecha_cambio
+    }
+
+    revisiones {
+        int id_revision PK
+        int id_solicitud FK
+        int id_funcionario FK
+        varchar resultado
+        text comentario
+        int[] documentos_ids
+        timestamptz fecha_revision
+    }
+
+    notificaciones {
+        bigint id PK
+        int estudiante_id FK
+        int solicitud_id FK
+        int documento_id FK
+        int revision_id FK
+        varchar tipo
+        varchar titulo
+        text msg
+        varchar generado_por
+        bool leida
+        varchar clave_evento UK
+        timestamptz creado_en
+    }
+
+    cancelaciones_preinscripcion {
+        int id_solicitud PK, FK
+        int id_estudiante FK
+        varchar estado_anterior
+        timestamptz fecha_cancelacion
+        jsonb informacion_estudiante
+    }
+
+    opciones_campo {
+        int id_opcion PK
+        varchar campo
+        varchar valor UK
+        varchar etiqueta UK
+        smallint orden
+        bool activo
+        timestamptz fecha_creacion
+        timestamptz fecha_actualizacion
+    }
+
+    usuarios ||--o{ solicitud_grado : "realiza"
+    usuarios ||--o| perfil_estudiante : "tiene"
+    usuarios ||--o{ revisiones : "revisa como funcionario"
+    usuarios ||--o{ notificaciones : "recibe"
+    usuarios ||--o{ cancelaciones_preinscripcion : "cancela"
+
+    periodos_grado |o--o{ solicitud_grado : "agrupa"
+
+    solicitud_grado ||--o{ entregas : "tiene envios"
+    solicitud_grado ||--o{ documentos : "contiene"
+    solicitud_grado ||--o{ solicitud_programa : "incluye hasta 2"
+    solicitud_grado ||--o| informacion_pregrado : "detalla pregrado"
+    solicitud_grado ||--o| informacion_posgrado : "detalla posgrado"
+    solicitud_grado ||--o{ experiencia_laboral : "registra hasta 2"
+    solicitud_grado ||--o{ revisiones : "recibe"
+    solicitud_grado |o--o{ notificaciones : "notifica"
+    solicitud_grado ||--o| cancelaciones_preinscripcion : "se anula"
+
+    entregas |o--o{ documentos : "adjunta"
+
+    documentos ||--o{ rutas : "ubica archivo"
+    documentos ||--o{ validaciones : "se valida"
+    documentos |o--o{ notificaciones : "origina"
+
+    validaciones ||--o{ historial_validaciones : "conserva historial"
+
+    revisiones |o--o{ notificaciones : "genera"
+```
+
+REGLAS Y CATALOGOS
+------------------
+
+Usuarios
+- usuarios.rol: ESTUDIANTE | FUNCIONARIO.
+- usuarios.correo es unico y solo obligatorio para FUNCIONARIO (un estudiante
+  puede existir sin correo; se registra despues).
+- usuarios.codigo_estudiante es unico sin distinguir mayusculas ni espacios
+  externos (indice uq_usuarios_codigo_normalizado).
+- El rol BIBLIOTECA se migra a FUNCIONARIO inactivo.
+
+Solicitud
+- solicitud_grado.tipo_solicitud: PREGRADO | POSGRADO.
+- solicitud_grado.estado: BORRADOR | EN_PROCESO | POR_REVISAR | VALIDA |
+  NO_VALIDA | INCONSISTENTE | ACEPTADA | CERRADA | CANCELADA.
+- solicitud_grado.segundo_programa: NULL sin definir, FALSE programa unico,
+  TRUE doble programa.
+- periodos_grado.estado: ABIERTO | CERRADO.
+- periodos_grado: rango fecha_inicio/fecha_fin unico y nombre unico
+  normalizado (minusculas, sin tildes ni espacios repetidos).
+
+Formulario
+- solicitud_programa.orden y experiencia_laboral.orden: 1..2 y unicos por
+  solicitud (maximo dos programas y dos cargos).
+- solicitud_programa.modalidad: VIRTUAL | PRESENCIAL.
+- solicitud_programa.tipo_opcion_grado solo aplica a PREGRADO (trigger).
+- informacion_pregrado e informacion_posgrado se excluyen por nivel
+  (triggers de nivel; cambiar tipo_solicitud con datos incompatibles falla).
+- perfil_estudiante: identidad unica por (tipo_documento_identidad,
+  numero_documento); numero_documento solo A-Z, a-z, 0-9.
+- perfil_estudiante.tipo_discapacidad es obligatorio si tiene_discapacidad
+  es TRUE, y NULL en caso contrario.
+
+Documentos y validaciones
+- documentos.tipo_documento: sin CHECK en SQL (lo valida la aplicacion:
+  identification, academic_evaluation, paz_y_salvo_bib, saber_pro,
+  estampilla_pro_cultura).
+- documentos.estado: CARGADO | POR_VALIDAR | VALIDO | NO_VALIDO |
+  INCONSISTENTE | POR_REVISAR.
+- documentos.origen: ARCHIVO | CONSULTA. Con CONSULTA (Paz y Salvo desde
+  ALMA) no hay archivo: nombre_original, mime_type y tamano_bytes son NULL.
+- documentos.orden y version: unicos por (id_solicitud, tipo_documento,
+  orden, version); orden 1..2.
+- rutas: URL/ruta fisica del archivo, vigencia (expira_en) y borrado logico
+  (eliminado_en, error_limpieza).
+- validaciones.tipo_validacion: OCR | INTEGRIDAD | CONSISTENCIA |
+  REQUISITOS | FIRMA_CRIPTOGRAFICA | MANUAL.
+- validaciones.resultado e historial_validaciones.estado_*: PENDIENTE |
+  VALIDO | NO_VALIDO | INCONSISTENTE.
+- validaciones.detalle guarda el JSON de reglas/resultados del motor.
+
+Entregas, revisiones y notificaciones
+- entregas.tipo_entrega: INICIAL | CORRECCION; numero_entrega unico por
+  solicitud. Un trigger limita a 3 correcciones por estudiante y por dia
+  (zona America/Bogota).
+- entregas.clave_idempotencia es unica por solicitud (indice parcial).
+- revisiones.resultado: APROBADA | CORRECCION_REQUERIDA | RECHAZADA |
+  POR_REVISAR | DOCUMENTO_RESUELTO.
+- revisiones.documentos_ids describe los documentos afectados por la
+  revision.
+- notificaciones.tipo: success | warning | error | info.
+- notificaciones.generado_por: system | motor | funcionario.
+- notificaciones.clave_evento es unica (evita duplicados).
+- notificaciones.solicitud_id, documento_id y revision_id son opcionales.
+
+Cancelacion
+- cancelaciones_preinscripcion es 1:1 con solicitud_grado e inmutable
+  (triggers impiden UPDATE y DELETE).
+- estado_anterior: EN_PROCESO | POR_REVISAR | NO_VALIDA | INCONSISTENTE |
+  VALIDA.
+- informacion_estudiante guarda una copia JSONB (usuario + perfil) al
+  cancelar.
+- Una solicitud CANCELADA no se reactiva ni reasigna.
+
+Catalogo
+- opciones_campo.campo: TIPO_DOCUMENTO | GENERO | PROGRAMA |
+  PROGRAMA_PREGRADO | PROGRAMA_POSGRADO | OPCION_GRADO | TIPO_DISCAPACIDAD.
+- (campo, valor) y (campo, lower(etiqueta)) son unicos; orden >= 1.
+- No tiene FK: es un catalogo administrable independiente.
+
+Integridad general
+- Todas las FK usan ON DELETE RESTRICT: no se borra en cascada.
+- Triggers actualizan fecha_actualizacion en usuarios, solicitud_grado,
+  perfil_estudiante, solicitud_programa, informacion_pregrado,
+  informacion_posgrado y experiencia_laboral.
+- Trigger de nivel: impide datos de pregrado en solicitudes POSGRADO y
+  datos de posgrado en solicitudes PREGRADO.
+- Trigger de notificacion: al insertar una revision genera la notificacion
+  del estudiante.
+- Trigger de cancelacion: cambia el estado a CANCELADA, registra el
+  historico y bloquea reactivaciones.
+
+Observaciones del esquema
+- La migracion 003-borrador-parcial.sql deja NULLables
+  perfil_estudiante.tipo_documento_identidad, perfil_estudiante.numero_documento,
+  solicitud_programa.programa y solicitud_programa.modalidad para permitir
+  borradores parciales. 01-schema.sql las declara NOT NULL; en una base con
+  todas las migraciones aplicadas quedan NULLables.
+- levantar.ps1 crea ademas la tabla tecnica public.schema_migrations
+  (filename PK, applied_at) para registrar migraciones aplicadas; no forma
+  parte de db/init ni de las 17 tablas del modelo.
